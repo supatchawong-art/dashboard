@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sales Dashboard - ระบบสรุปยอดขายอัจฉริยะ (Updated Groups)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 1. Load React First -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    
+    <!-- 2. Load Prop-Types -->
+    <script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+    
+    <!-- 3. Load Recharts -->
+    <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+    
+    <!-- 4. Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Sarabun', sans-serif; margin: 0; padding: 0; }
+        .dashboard-card { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .dashboard-card:hover { transform: translateY(-4px); box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1); }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        @keyframes sparkle {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.1); }
+        }
+        .animate-sparkle { animation: sparkle 2s infinite; }
+    </style>
+</head>
+<body class="bg-slate-100 overflow-hidden">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect } = React;
+        const { 
+            BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell 
+        } = window.Recharts;
+
+        // ข้อมูลอัปเดตตามรูปภาพและเงื่อนไขล่าสุด (สุพรรณอยู่กับดา, ตรังอยู่กับแบงค์)
+        const INITIAL_DATA = [
+            // 1. Happy From Service
+            { id: '1', code: 'cpy', name: 'CT.พัทยา', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Happy From Service', target: 901000, actual: 189196, cars: 179 },
+            { id: '2', code: 'ocb', name: 'CT.ชลบุรี', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Happy From Service', target: 801000, actual: 148719, cars: 174 },
+            { id: '3', code: 'ctry', name: 'CT.ระยอง', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Happy From Service', target: 920000, actual: 131598, cars: 196 },
+            { id: '4', code: 'ctjb', name: 'CT.จันทบุรี', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Happy From Service', target: 611000, actual: 61185, cars: 104 },
+            { id: '5', code: 'rocs', name: 'R.ฉะเชิงเทรา', group: 'โรบินสัน', serviceGroup: 'Happy From Service', target: 374000, actual: 92117, cars: 79 },
+            { id: '6', code: 'rsmp', name: 'R.สมุทรปราการ', group: 'โรบินสัน', serviceGroup: 'Happy From Service', target: 324000, actual: 52780, cars: 81 },
+            { id: '7', code: 'rpcb', name: 'R.ปราจีน', group: 'โรบินสัน', serviceGroup: 'Happy From Service', target: 367000, actual: 46830, cars: 84 },
+            { id: '8', code: 'rikb', name: 'R.ลาดกระบัง', group: 'โรบินสัน', serviceGroup: 'Happy From Service', target: 384000, actual: 96758, cars: 100 },
+            { id: '9', code: 'mgbn', name: 'เมกาบางนา 1', group: 'กลุ่มอื่นๆ', serviceGroup: 'Happy From Service', target: 630000, actual: 103933, cars: 155 },
+            { id: '10', code: 'mgb2', name: 'เมกาบางนา 2', group: 'กลุ่มอื่นๆ', serviceGroup: 'Happy From Service', target: 1016000, actual: 216387, cars: 200 },
+            { id: '11', code: 'lbp', name: 'L.บางกะปิ', group: 'กลุ่มโลตัส', serviceGroup: 'Happy From Service', target: 346000, actual: 61500, cars: 105 },
+
+            // 2. Good Service Good Experience
+            { id: '12', code: 'cpr3', name: 'CT.พระราม 3', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Good Service Good Experience', target: 886000, actual: 177033, cars: 214 },
+            { id: '13', code: 'cpg', name: 'CT.ปิ่นเกล้า', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Good Service Good Experience', target: 1042000, actual: 200583, cars: 253 },
+            { id: '14', code: 'cud', name: 'CT.อุดรฯ', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Good Service Good Experience', target: 699000, actual: 209459, cars: 161 },
+            { id: '15', code: 'csly', name: 'CT.ศาลายา', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Good Service Good Experience', target: 868000, actual: 235359, cars: 168 },
+            { id: '16', code: 'ctwg', name: 'CT.เวสเกต', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Good Service Good Experience', target: 947000, actual: 215132, cars: 200 },
+            { id: '17', code: 'cla', name: 'CT.ลาดพร้าว', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Good Service Good Experience', target: 720000, actual: 129791, cars: 193 },
+            { id: '18', code: 'cpr9', name: 'CT.พระราม 9', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Good Service Good Experience', target: 1292000, actual: 190807, cars: 252 },
+            { id: '19', code: 'rsk', name: 'R.สกลนคร', group: 'โรบินสัน', serviceGroup: 'Good Service Good Experience', target: 292000, actual: 37989, cars: 74 },
+            { id: '20', code: 'rret', name: 'R.ร้อยเอ็ด', group: 'โรบินสัน', serviceGroup: 'Good Service Good Experience', target: 330000, actual: 41989, cars: 75 },
+            { id: '21', code: 'mbh', name: 'R.มุกดาหาร', group: 'โรบินสัน', serviceGroup: 'Good Service Good Experience', target: 308000, actual: 58484, cars: 63 },
+            { id: '22', code: 'sy', name: 'สยามเซ็นเตอร์', group: 'กลุ่มอื่นๆ', serviceGroup: 'Good Service Good Experience', target: 397000, actual: 36642, cars: 101 },
+            { id: '51', code: '99', name: 'CT.ดุสิต 1', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Good Service Good Experience', target: 587000, actual: 60267, cars: 68 },
+            { id: '52', code: '100', name: 'CT.ดุสิต 2', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Good Service Good Experience', target: 403000, actual: 37596, cars: 43 },
+
+            // 3. Smile
+            { id: '23', code: 'cub', name: 'CT.อุบลฯ', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Smile', target: 593000, actual: 85095, cars: 106 },
+            { id: '24', code: 'ctph', name: 'CT.พิษณุโลก', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Smile', target: 627000, actual: 90713, cars: 101 },
+            { id: '25', code: 'crb', name: 'CT.รัตนาธิเบศน์', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Smile', target: 204000, actual: 50430, cars: 70 },
+            { id: '26', code: 'lrb', name: 'L.รัตนาธิเบศน์', group: 'กลุ่มโลตัส', serviceGroup: 'Smile', target: 353000, actual: 65190, cars: 112 },
+            { id: '27', code: 'rs', name: 'R.สุรินทร์', group: 'โรบินสัน', serviceGroup: 'Smile', target: 339000, actual: 49135, cars: 65 },
+            { id: '28', code: 'rber', name: 'R.บุรีรัมย์', group: 'โรบินสัน', serviceGroup: 'Smile', target: 361000, actual: 83567, cars: 95 },
+            { id: '29', code: 'ub', name: 'L.อุบลฯ', group: 'กลุ่มโลตัส', serviceGroup: 'Smile', target: 275000, actual: 42868, cars: 82 },
+            { id: '30', code: 'pb', name: 'L.เพชรบูรณ์', group: 'กลุ่มโลตัส', serviceGroup: 'Smile', target: 304000, actual: 37879, cars: 84 },
+            { id: '31', code: 'ayp', name: 'อยุธยาพาร์ค', group: 'กลุ่มอื่นๆ', serviceGroup: 'Smile', target: 403000, actual: 66228, cars: 91 },
+            { id: '32', code: 'rsb', name: 'R.สระบุรี', group: 'โรบินสัน', serviceGroup: 'Smile', target: 415000, actual: 46482, cars: 199 },
+
+            // 4. Good Service For Your Car
+            { id: '33', code: 'clp', name: 'CT.ลำปาง', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Good Service For Your Car', target: 480000, actual: 98600, cars: 127 },
+            { id: '34', code: 'cfc', name: 'CT.เชียงใหม่ 2', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Good Service For Your Car', target: 1258000, actual: 246585, cars: 271 },
+            { id: '35', code: 'ccm', name: 'CT.เชียงใหม่', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Good Service For Your Car', target: 431000, actual: 82899, cars: 129 },
+
+            // 5. ดา
+            { id: '36', code: 'ctmc', name: 'CT.มหาชัย', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'ดา', target: 673000, actual: 206528, cars: 177 },
+            { id: '37', code: 'rsp', name: 'R.สุพรรณฯ(56)', group: 'โรบินสัน', serviceGroup: 'ดา', target: 387000, actual: 72918, cars: 96 },
+            { id: '38', code: 'kb', name: 'R.กาญจนบุรี', group: 'โรบินสัน', serviceGroup: 'ดา', target: 415000, actual: 71773, cars: 106 },
+            { id: '39', code: 'rb', name: 'บิ๊กซี ราชบุรี', group: 'กลุ่มบิ๊กซี', serviceGroup: 'ดา', target: 348000, actual: 56219, cars: 100 },
+            { id: '40', code: 'hh', name: 'หัวหิน', group: 'กลุ่มอื่นๆ', serviceGroup: 'ดา', target: 713000, actual: 96479, cars: 164 },
+            { id: '41', code: 'ctmp', name: 'CT.นครปฐม', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'ดา', target: 754000, actual: 114415, cars: 196 },
+            { id: '42', code: 'Inv', name: 'L.นวนคร', group: 'กลุ่มโลตัส', serviceGroup: 'ดา', target: 292000, actual: 40350, cars: 77 },
+            { id: '43', code: 'Irs', name: 'L.รังสิต', group: 'กลุ่มโลตัส', serviceGroup: 'ดา', target: 313000, actual: 38990, cars: 118 },
+            { id: '44', code: 'cpr2', name: 'CT.พระราม 2', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'ดา', target: 777000, actual: 117225, cars: 187 },
+
+            // 6. Lead สุเมธ
+            { id: '45', code: 'cpk', name: 'CT.ภูเก็ต', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Lead สุเมธ', target: 1139800, actual: 167419, cars: 294 },
+            { id: '46', code: 'bpk', name: 'B.ภูเก็ต', group: 'กลุ่มบิ๊กซี', serviceGroup: 'Lead สุเมธ', target: 450000, actual: 74682, cars: 125 },
+
+            // 7. Lead ท็อป
+            { id: '47', code: 'ctwv', name: 'CT.เวสต์วิลล์', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'Lead ท็อป', target: 958000, actual: 213101, cars: 229 },
+
+            // 8. แบงค์
+            { id: '48', code: 'ctnk', name: 'CT.นครศรีฯ', group: 'กลุ่มเซ็นทรัล', serviceGroup: 'แบงค์', target: 533000, actual: 70394, cars: 126 },
+            { id: '49', code: 'tr', name: 'R.ตรัง(52)', group: 'โรบินสัน', serviceGroup: 'แบงค์', target: 447000, actual: 131670, cars: 109 },
+            { id: '50', code: 'sn', name: 'L.สุราษฎร์ธานี', group: 'กลุ่มโลตัส', serviceGroup: 'แบงค์', target: 353000, actual: 71590, cars: 103 },
+        ];
+
+        const App = () => {
+            const [stores, setStores] = useState(INITIAL_DATA);
+            const [activeTab, setActiveTab] = useState('dashboard');
+            const [searchTerm, setSearchTerm] = useState('');
+            const [filterBranchGroup, setFilterBranchGroup] = useState('ทั้งหมด');
+            const [filterServiceGroup, setFilterServiceGroup] = useState('ทั้งหมด');
+            
+            // AI States
+            const [aiLoading, setAiLoading] = useState(false);
+            const [aiAnalysis, setAiAnalysis] = useState("");
+            const [showAiPanel, setShowAiPanel] = useState(false);
+
+            const branchGroups = useMemo(() => ['ทั้งหมด', ...new Set(stores.map(s => s.group))], [stores]);
+            const serviceGroups = useMemo(() => [
+                'ทั้งหมด', 
+                'Happy From Service', 
+                'Good Service Good Experience', 
+                'Smile', 
+                'Good Service For Your Car', 
+                'ดา', 
+                'Lead สุเมธ', 
+                'Lead ท็อป', 
+                'แบงค์'
+            ], [stores]);
+
+            const filteredData = useMemo(() => {
+                return stores.filter(s => {
+                    const matchSearch = s.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                                       s.code.toLowerCase().includes(searchTerm.toLowerCase());
+                    const matchBranch = filterBranchGroup === 'ทั้งหมด' || s.group === filterBranchGroup;
+                    const matchService = filterServiceGroup === 'ทั้งหมด' || s.serviceGroup === filterServiceGroup;
+                    return matchSearch && matchBranch && matchService;
+                });
+            }, [stores, searchTerm, filterBranchGroup, filterServiceGroup]);
+
+            const totalActual = filteredData.reduce((sum, s) => sum + s.actual, 0);
+            const totalTarget = filteredData.reduce((sum, s) => sum + s.target, 0);
+            const totalCars = filteredData.reduce((sum, s) => sum + s.cars, 0);
+            const successRate = totalTarget > 0 ? (totalActual / totalTarget * 100).toFixed(1) : 0;
+
+            const formatMoney = (n) => new Intl.NumberFormat('th-TH').format(n);
+
+            const runAiAnalysis = async () => {
+                setAiLoading(true);
+                setShowAiPanel(true);
+                
+                const dataSummary = filteredData.map(s => `${s.name} (${s.serviceGroup}): เป้า ฿${formatMoney(s.target)}, จริง ฿${formatMoney(s.actual)}`).join("\n");
+                const prompt = `วิเคราะห์ผลงานรายกลุ่มผู้ดูแล 8 กลุ่ม (Updated):
+                เน้นวิเคราะห์กลุ่ม 'ดา' (รวมสุพรรณฯ) และกลุ่ม 'แบงค์' (รวมตรัง) ตามเงื่อนไขใหม่
+                สรุปภาพรวมปัจจุบัน: ยอดจริงรวม ฿${formatMoney(totalActual)}, สำเร็จ ${successRate}%
+                
+                ข้อมูลปัจจุบัน:
+                ${dataSummary}`;
+
+                try {
+                    const apiKey = ""; 
+                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }] }],
+                            systemInstruction: { parts: [{ text: "คุณคือที่ปรึกษาด้านกลยุทธ์การขาย วิเคราะห์ข้อมูลผู้ดูแลอย่างละเอียดและแม่นยำ" }] },
+                        })
+                    });
+                    const result = await response.json();
+                    setAiAnalysis(result.candidates?.[0]?.content?.parts?.[0]?.text || "ไม่สามารถวิเคราะห์ได้ในขณะนี้");
+                } catch (error) {
+                    setAiAnalysis("เกิดข้อผิดพลาดในการเชื่อมต่อ AI");
+                } finally {
+                    setAiLoading(false);
+                }
+            };
+
+            return (
+                <div className="flex h-screen w-full overflow-hidden relative">
+                    {/* Sidebar */}
+                    <div className="w-80 bg-white border-r flex flex-col shadow-lg z-30">
+                        <div className="p-8 border-b bg-indigo-800 text-white text-center">
+                            <h1 className="text-3xl font-extrabold italic tracking-tighter leading-none">SALES LIVE</h1>
+                            <p className="text-xs opacity-80 font-bold uppercase tracking-widest mt-1 text-indigo-200 leading-tight">Branch Mapping Updated</p>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-8">
+                            <div className="space-y-2">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 block leading-none mb-1">เมนูหลัก</label>
+                                <button onClick={() => setActiveTab('dashboard')} className={`w-full text-left px-4 py-3 rounded-2xl font-bold transition-all ${activeTab === 'dashboard' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-100' : 'text-slate-500 hover:bg-indigo-50'}`}>
+                                    ภาพรวมแดชบอร์ด
+                                </button>
+                                <button onClick={() => setActiveTab('list')} className={`w-full text-left px-4 py-3 rounded-2xl font-bold transition-all ${activeTab === 'list' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-100' : 'text-slate-500 hover:bg-indigo-50'}`}>
+                                    รายการรายสาขา ({filteredData.length})
+                                </button>
+                            </div>
+
+                            <div className="pt-6 border-t space-y-6">
+                                <div>
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 mb-3 block leading-none">กลุ่มสาขา</label>
+                                    <div className="flex flex-wrap gap-2 px-1">
+                                        {branchGroups.map(g => (
+                                            <button key={g} onClick={() => setFilterBranchGroup(g)} className={`px-3 py-1.5 rounded-xl text-[10px] font-bold border transition-all ${filterBranchGroup === g ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-400'}`}>
+                                                {g}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 mb-3 block leading-none">กลุ่มผู้ดูแล (Updated)</label>
+                                    <div className="flex flex-col gap-1.5 px-1">
+                                        {serviceGroups.map(g => (
+                                            <button key={g} onClick={() => setFilterServiceGroup(g)} className={`text-left py-2 px-4 rounded-xl text-[10px] font-bold border transition-all ${filterServiceGroup === g ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-400'}`}>
+                                                {g}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="pt-6 border-t">
+                                <button 
+                                    onClick={runAiAnalysis}
+                                    disabled={aiLoading}
+                                    className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                                >
+                                    <span className="animate-sparkle text-lg">✨</span> 
+                                    {aiLoading ? "กำลังประมวลผล..." : "วิเคราะห์ 8 กลุ่มด้วย AI"}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Main View */}
+                    <main className={`flex-1 overflow-y-auto custom-scrollbar p-10 bg-slate-50 transition-all ${showAiPanel ? 'mr-[400px]' : ''}`}>
+                        <header className="flex justify-between items-start mb-12">
+                            <div>
+                                <h2 className="text-4xl font-black text-slate-800 tracking-tight leading-none uppercase italic">Performance Summary</h2>
+                                <p className="text-sm font-bold text-indigo-600 mt-2 uppercase tracking-widest leading-none italic tracking-widest">Suphan in Da | Trang in Bank</p>
+                            </div>
+                            <input 
+                                type="text" 
+                                placeholder="ค้นหาสาขาหรือรหัส..." 
+                                className="w-80 px-6 py-4 bg-white border border-slate-200 rounded-[2rem] shadow-sm outline-none focus:ring-4 focus:ring-indigo-100 font-medium"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                            />
+                        </header>
+
+                        {activeTab === 'dashboard' ? (
+                            <div className="space-y-10 animate-in fade-in duration-700">
+                                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-8">
+                                    {[
+                                        { label: 'ยอดจริงรวมกลุ่ม', value: '฿' + formatMoney(totalActual), sub: 'เป้าหมาย: ' + formatMoney(totalTarget), color: 'indigo' },
+                                        { label: 'ความสำเร็จ', value: successRate + '%', sub: 'Average Score', color: 'emerald' },
+                                        { label: 'จำนวนคันสะสม', value: formatMoney(totalCars), sub: 'Traffic ในกลุ่มนี้', color: 'orange' },
+                                        { label: 'สาขาที่แสดง', value: filteredData.length, sub: 'สาขา', color: 'rose' },
+                                    ].map((kpi, i) => (
+                                        <div key={i} className="dashboard-card bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm relative overflow-hidden group">
+                                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 leading-none">{kpi.label}</p>
+                                            <h3 className="text-3xl font-black text-slate-800 tracking-tighter tabular-nums mb-1 leading-none">{kpi.value}</h3>
+                                            <p className="text-xs font-bold text-slate-400 uppercase tracking-tighter mt-1">{kpi.sub}</p>
+                                            <div className={`absolute -right-4 -bottom-4 w-24 h-24 bg-${kpi.color}-50 rounded-full opacity-50`}></div>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <div className="grid grid-cols-1 xl:grid-cols-3 gap-10">
+                                    <div className="xl:col-span-2 bg-white p-10 rounded-[3rem] border border-slate-100 shadow-sm h-[500px] flex flex-col">
+                                        <h4 className="text-xl font-black text-slate-800 uppercase tracking-tight mb-8 px-2 leading-none">เปรียบเทียบเป้าหมายรายสาขา</h4>
+                                        <div className="flex-1">
+                                            <ResponsiveContainer width="100%" height="100%">
+                                                <BarChart data={filteredData.slice(0, 15).map(s => ({ name: s.name.replace('CT.', '').replace('L.', '').replace('R.', ''), จริง: s.actual, เป้า: s.target }))}>
+                                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 9, fontWeight: 800, fill: '#64748b'}} dy={10} />
+                                                    <YAxis axisLine={false} tickLine={false} tick={{fontSize: 10, fill: '#94a3b8'}} />
+                                                    <Tooltip cursor={{fill: '#f8fafc'}} contentStyle={{borderRadius: '20px', border: 'none', boxShadow: '0 10px 25px rgba(0,0,0,0.1)', padding: '15px'}} />
+                                                    <Bar dataKey="เป้า" name="เป้าหมาย" fill="#f1f5f9" radius={[6, 6, 0, 0]} barSize={30} />
+                                                    <Bar dataKey="จริง" name="ยอดจริง" fill="#6366f1" radius={[6, 6, 0, 0]} barSize={30} />
+                                                </BarChart>
+                                            </ResponsiveContainer>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-white p-10 rounded-[3rem] border border-slate-100 shadow-sm flex flex-col">
+                                        <h4 className="text-xl font-black text-slate-800 mb-8 uppercase tracking-tight px-2 leading-none italic text-indigo-600">ผู้นำความสำเร็จ (%)</h4>
+                                        <div className="flex-1 space-y-7 overflow-y-auto pr-2 custom-scrollbar">
+                                            {filteredData.sort((a,b) => (b.actual/b.target) - (a.actual/a.target)).map((s, idx) => (
+                                                <div key={s.id} className="px-2 group">
+                                                    <div className="flex justify-between items-end mb-2 px-1 leading-none">
+                                                        <span className="text-sm font-black text-slate-700 truncate w-32 group-hover:text-indigo-600 transition-colors">{s.name}</span>
+                                                        <span className="text-sm font-black text-indigo-600 leading-none">{(s.actual/s.target*100).toFixed(1)}%</span>
+                                                    </div>
+                                                    <div className="h-2 w-full bg-slate-50 rounded-full border border-slate-100 p-[1px] overflow-hidden shadow-inner">
+                                                        <div className={`h-full rounded-full transition-all duration-1000 ${s.actual/s.target*100 >= 20 ? 'bg-indigo-600 shadow-md shadow-indigo-100' : 'bg-amber-500'}`} style={{ width: Math.min(s.actual/s.target*100, 100) + '%' }}></div>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="bg-white rounded-[3rem] border border-slate-100 shadow-sm overflow-hidden animate-in slide-in-from-bottom-4 duration-500 shadow-xl shadow-slate-200/50">
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-left border-collapse">
+                                        <thead>
+                                            <tr className="bg-slate-50 border-b">
+                                                <th className="px-10 py-6 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] leading-none">สาขา / รหัส</th>
+                                                <th className="px-10 py-6 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] text-right leading-none">เป้าหมาย</th>
+                                                <th className="px-10 py-6 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] text-right leading-none">ยอดจริง</th>
+                                                <th className="px-10 py-6 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] text-center leading-none">สำเร็จ (%)</th>
+                                                <th className="px-10 py-6 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] text-center leading-none">จำนวนรถ</th>
+                                                <th className="px-10 py-6 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] text-center leading-none">เฉลี่ยต่อคัน</th>
+                                                <th className="px-10 py-6 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] text-center leading-none">ผู้ดูแล</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-100">
+                                            {filteredData.map(row => (
+                                                <tr key={row.id} className="hover:bg-slate-50/80 transition-colors">
+                                                    <td className="px-10 py-7 font-black text-slate-800 text-sm leading-tight">
+                                                        {row.name}
+                                                        <div className="text-[10px] font-bold text-slate-300 uppercase tracking-tighter italic leading-none mt-1">{row.code} | {row.group}</div>
+                                                    </td>
+                                                    <td className="px-10 py-7 text-right tabular-nums text-slate-400 font-bold text-sm italic leading-none">฿{formatMoney(row.target)}</td>
+                                                    <td className="px-10 py-7 text-right tabular-nums font-black text-indigo-600 text-lg leading-none">฿{formatMoney(row.actual)}</td>
+                                                    <td className="px-10 py-7 text-center">
+                                                        <span className={`text-xs font-black px-2 py-1 rounded-lg ${((row.actual/row.target)*100) >= 20 ? 'text-emerald-500 bg-emerald-50 shadow-sm border border-emerald-100' : 'text-orange-500 bg-orange-50 shadow-sm border border-orange-100'}`}>
+                                                            {((row.actual/row.target)*100).toFixed(1)}%
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-10 py-7 text-center tabular-nums font-bold text-slate-600 text-sm">{formatMoney(row.cars)}</td>
+                                                    <td className="px-10 py-7 text-center tabular-nums font-black text-slate-800 text-sm">
+                                                        ฿{formatMoney(row.cars > 0 ? Math.round(row.actual / row.cars) : 0)}
+                                                    </td>
+                                                    <td className="px-10 py-7 text-center">
+                                                        <span className={`px-4 py-2 rounded-xl text-[9px] font-black border uppercase tracking-widest leading-none ${
+                                                            row.serviceGroup.includes('Lead') ? 'bg-amber-50 text-amber-600 border-amber-100 shadow-sm shadow-amber-50' : 
+                                                            row.serviceGroup === 'แบงค์' ? 'bg-sky-50 text-sky-600 border-sky-100 shadow-sm shadow-sky-50' : 
+                                                            row.serviceGroup === 'ดา' ? 'bg-pink-50 text-pink-600 border-pink-100 shadow-sm shadow-pink-50' : 
+                                                            'bg-slate-50 text-slate-500 border-slate-200 shadow-sm'
+                                                        }`}>
+                                                            {row.serviceGroup}
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        )}
+                    </main>
+
+                    {/* AI Insights Panel */}
+                    <aside className={`fixed right-0 top-0 h-full w-[400px] bg-white border-l shadow-2xl z-40 transform transition-transform duration-500 ${showAiPanel ? 'translate-x-0' : 'translate-x-full'} flex flex-col`}>
+                        <div className="p-8 border-b bg-indigo-700 text-white flex justify-between items-center shadow-lg">
+                            <h3 className="text-xl font-black uppercase italic tracking-tighter flex items-center gap-2 leading-none">
+                                <span className="animate-sparkle text-2xl">✨</span> AI Insights
+                            </h3>
+                            <button onClick={() => setShowAiPanel(false)} className="text-white hover:opacity-50 font-bold uppercase text-[10px] border border-white/30 px-3 py-1 rounded-full transition-all">ปิด</button>
+                        </div>
+                        <div className="flex-1 overflow-y-auto p-8 custom-scrollbar bg-slate-50/50">
+                            {aiLoading ? (
+                                <div className="flex flex-col items-center justify-center h-full space-y-4 text-center">
+                                    <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+                                    <div className="font-black text-slate-400 uppercase tracking-widest leading-none">กำลังวิเคราะห์ข้อมูล...</div>
+                                </div>
+                            ) : (
+                                <div className="text-slate-700 text-sm leading-relaxed whitespace-pre-wrap font-medium animate-in fade-in duration-500">
+                                    {aiAnalysis || "เลือกกลุ่มที่ต้องการ แล้วกด 'วิเคราะห์ 8 กลุ่มด้วย AI'"}
+                                </div>
+                            )}
+                        </div>
+                        <div className="p-6 border-t bg-white text-center">
+                            <p className="text-[10px] font-black text-slate-300 uppercase tracking-[0.2em] leading-none mb-1">Business Intelligence Suite</p>
+                        </div>
+                    </aside>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
